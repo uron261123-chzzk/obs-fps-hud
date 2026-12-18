@@ -1,0 +1,1801 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FPS HUD</title>
+<style>
+  :root {
+    --bg-base: #14161c;
+    --bg-card: #1e212a;
+    --bg-card-hover: #282c38;
+    --bg-input: #111318;
+    --border: rgba(255, 255, 255, 0.11);
+    --border-strong: rgba(255, 255, 255, 0.24);
+    --text-main: #f8fafc;
+    --text-sub: #cbd5e1;
+    --text-dim: #94a3b8;
+    --accent-ow: #ff9f1c;
+    --accent-apex: #ef3b3f;
+    --accent-blue: #38bdf8;
+    --accent-green: #22c55e;
+    --radius: 9px;
+    --radius-sm: 6px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    background: var(--bg-base);
+    color: var(--text-main);
+    font-family: 'Malgun Gothic', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 12.5px;
+    line-height: 1.4;
+    overflow-x: hidden;
+    user-select: none;
+  }
+
+  body {
+    padding: 10px;
+    padding-bottom: 24px;
+  }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.3); }
+
+  /* Header */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    padding: 2px 2px 6px 2px;
+    border-bottom: 1px solid var(--border);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .brand-title {
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    color: #ffffff;
+  }
+  .res-tag {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--text-sub);
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-variant-numeric: tabular-nums;
+  }
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .conn-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 9px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--text-main);
+    background: var(--bg-card);
+    border: 1px solid var(--border-strong);
+    cursor: pointer;
+    transition: 0.15s ease;
+  }
+  .conn-pill:hover { background: var(--bg-card-hover); }
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ef4444;
+  }
+  .conn-pill.connected {
+    border-color: rgba(34, 197, 94, 0.55);
+    background: rgba(34, 197, 94, 0.12);
+    color: #bbf7d0;
+  }
+  .conn-pill.connected .dot { background: var(--accent-green); }
+  .conn-pill.connecting {
+    border-color: rgba(245, 158, 11, 0.55);
+    color: #fde68a;
+  }
+  .conn-pill.connecting .dot { background: #f59e0b; }
+
+  .text-btn {
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text-sub);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.15s ease;
+  }
+  .text-btn:hover { background: var(--bg-card-hover); color: #fff; border-color: var(--border-strong); }
+
+  /* Cards */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 11px;
+    margin-bottom: 9px;
+  }
+  .card-title {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--text-main);
+    margin-bottom: 9px;
+    padding-left: 8px;
+    border-left: 3px solid var(--accent-blue);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    letter-spacing: 0.1px;
+  }
+
+  /* Connection Panel */
+  .conn-panel {
+    display: none;
+    border-color: rgba(56, 189, 248, 0.45);
+    background: #1b2230;
+  }
+  .conn-panel.open { display: block; }
+  .conn-hint {
+    font-size: 11.5px;
+    color: var(--text-sub);
+    background: rgba(0, 0, 0, 0.28);
+    border-radius: 6px;
+    padding: 8px 9px;
+    margin-bottom: 9px;
+    line-height: 1.5;
+  }
+  .conn-hint b { color: #ffffff; }
+  .conn-error {
+    display: none;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #fecaca;
+    background: rgba(239, 68, 68, 0.18);
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    border-radius: 6px;
+    padding: 7px 9px;
+    margin-bottom: 9px;
+  }
+  .conn-error.show { display: block; }
+
+  /* Hero Toggle Bar */
+  .hero-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    margin-bottom: 9px;
+  }
+  .power-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 11px 13px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border-strong);
+    background: var(--bg-card);
+    color: var(--text-sub);
+    cursor: pointer;
+    transition: all 0.16s ease;
+    font-weight: 800;
+    font-size: 13.5px;
+  }
+  .power-btn:hover { background: var(--bg-card-hover); color: #fff; }
+  .power-btn.is-on {
+    background: rgba(34, 197, 94, 0.18);
+    border-color: rgba(34, 197, 94, 0.65);
+    color: #ffffff;
+  }
+  .switch-track {
+    width: 38px;
+    height: 20px;
+    border-radius: 999px;
+    background: #3f4656;
+    position: relative;
+    transition: 0.18s ease;
+  }
+  .switch-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #e2e8f0;
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    transition: 0.18s ease;
+  }
+  .power-btn.is-on .switch-track { background: var(--accent-green); }
+  .power-btn.is-on .switch-thumb { transform: translateX(18px); background: #fff; }
+
+  .create-btn {
+    padding: 0 14px;
+    border-radius: var(--radius);
+    border: 1px solid rgba(56, 189, 248, 0.65);
+    background: rgba(56, 189, 248, 0.22);
+    color: #ffffff;
+    font-weight: 800;
+    font-size: 12.5px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: 0.15s ease;
+  }
+  .create-btn:hover {
+    background: rgba(56, 189, 248, 0.36);
+    border-color: #7dd3fc;
+  }
+
+  /* Presets */
+  .preset-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .preset-btn {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 9px 4px;
+    color: var(--text-sub);
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s ease;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+  }
+  .preset-btn:hover { background: var(--bg-card-hover); border-color: var(--border-strong); }
+  .preset-name { font-weight: 800; font-size: 12px; color: var(--text-main); }
+  .preset-sub { font-size: 10.5px; color: var(--text-dim); font-weight: 600; }
+  .preset-bar {
+    width: 26px;
+    height: 3px;
+    border-radius: 2px;
+    margin-bottom: 2px;
+  }
+  .bar-ow { background: var(--accent-ow); }
+  .bar-apex { background: var(--accent-apex); }
+  .preset-btn.active.ow {
+    border-color: var(--accent-ow);
+    background: rgba(255, 159, 28, 0.18);
+    box-shadow: inset 0 0 0 1px rgba(255, 159, 28, 0.35);
+  }
+  .preset-btn.active.apex {
+    border-color: var(--accent-apex);
+    background: rgba(239, 59, 63, 0.2);
+    box-shadow: inset 0 0 0 1px rgba(239, 59, 63, 0.35);
+  }
+  .preset-btn.active .preset-name { color: #ffffff; }
+  .preset-btn.active .preset-sub { color: #e2e8f0; }
+
+  /* Segmented Control */
+  .seg-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    background: var(--bg-input);
+    padding: 4px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    margin-bottom: 9px;
+  }
+  .seg-btn {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-sub);
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 7px 2px;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: 0.15s ease;
+  }
+  .seg-btn:hover { color: #ffffff; background: rgba(255,255,255,0.05); }
+  .seg-btn.active {
+    background: #2e3b52;
+    border-color: rgba(56, 189, 248, 0.6);
+    color: #ffffff;
+  }
+
+  /* Theme Swatches */
+  .theme-wrap { margin-bottom: 10px; }
+  .theme-wrap.hidden { display: none; }
+  .theme-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+  }
+  .theme-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 7px 4px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg-input);
+    color: var(--text-sub);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.15s ease;
+  }
+  .theme-btn:hover { border-color: var(--border-strong); color: #fff; }
+  .theme-btn.active {
+    border-color: var(--accent-blue);
+    background: rgba(56, 189, 248, 0.18);
+    color: #ffffff;
+  }
+  .swatch {
+    width: 28px;
+    height: 6px;
+    border-radius: 3px;
+    border: 1px solid rgba(255,255,255,0.28);
+  }
+  .sw-ow { background: linear-gradient(90deg, #ff9f1c 50%, #38d2ff 50%); }
+  .sw-apex { background: linear-gradient(90deg, #ef3b3f 55%, #ffffff 55%); }
+  .sw-glass { background: linear-gradient(90deg, #f1f5f9, #94a3b8); }
+  .sw-minimal { background: #1e2430; }
+
+  /* Form Controls */
+  .field-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .field-row:last-child { margin-bottom: 0; }
+  .field-label {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--text-sub);
+    width: 58px;
+    flex-shrink: 0;
+  }
+  select, input[type="text"], input[type="password"], input[type="number"] {
+    width: 100%;
+    background: var(--bg-input);
+    color: #ffffff;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 12px;
+    font-weight: 600;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  select:focus, input:focus { border-color: var(--accent-blue); }
+
+  /* Sliders */
+  .slider-row {
+    display: grid;
+    grid-template-columns: 64px 1fr 54px;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 7px;
+  }
+  .slider-row:last-child { margin-bottom: 0; }
+  .slider-label {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--text-sub);
+    white-space: nowrap;
+  }
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 5px;
+    border-radius: 3px;
+    background: #3f4759;
+    outline: none;
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: var(--accent-blue);
+    border: 2px solid #ffffff;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.55);
+    cursor: pointer;
+  }
+  .num-input {
+    padding: 4px 5px !important;
+    text-align: right;
+    font-size: 11.5px !important;
+    font-weight: 700 !important;
+    font-variant-numeric: tabular-nums;
+  }
+  .val-badge {
+    text-align: right;
+    font-size: 12px;
+    color: #ffffff;
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+  }
+
+  /* Accordions */
+  details.card { padding: 0; }
+  details.card summary {
+    list-style: none;
+    padding: 10px 11px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--text-main);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  details.card summary::-webkit-details-marker { display: none; }
+  details.card summary:hover { background: rgba(255,255,255,0.03); border-radius: var(--radius); }
+  details.card summary .acc-title {
+    padding-left: 8px;
+    border-left: 3px solid var(--accent-blue);
+  }
+  details.card summary .acc-state {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-dim);
+  }
+  details.card[open] summary .acc-state::after { content: '접기'; }
+  details.card:not([open]) summary .acc-state::after { content: '펼치기'; }
+  details.card .details-body {
+    padding: 10px 11px 11px 11px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* Action Buttons */
+  .btn-row {
+    display: flex;
+    gap: 6px;
+    margin-top: 9px;
+  }
+  .btn {
+    flex: 1;
+    padding: 7px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border-strong);
+    background: #2b303e;
+    color: #ffffff;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.15s ease;
+    text-align: center;
+  }
+  .btn:hover { background: #363d4f; border-color: rgba(255,255,255,0.35); }
+  .btn.primary {
+    background: rgba(56, 189, 248, 0.24);
+    border-color: rgba(56, 189, 248, 0.65);
+    color: #ffffff;
+  }
+  .btn.primary:hover { background: rgba(56, 189, 248, 0.36); }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: 8px;
+    background: #0f172a;
+    border: 1px solid rgba(56, 189, 248, 0.6);
+    color: #ffffff;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-align: center;
+    opacity: 0;
+    transform: translateY(8px);
+    pointer-events: none;
+    transition: all 0.2s ease;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.55);
+    z-index: 99;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  .preset-btn, .seg-btn, .theme-btn, .btn, select, input { min-width: 0; }
+
+  @media (max-width: 270px) {
+    body { padding: 7px; }
+    .res-tag { display: none; }
+    .preset-name { font-size: 11px; }
+    .preset-sub { font-size: 9.5px; }
+    .seg-btn { font-size: 10.5px; padding: 6px 1px; }
+    .theme-btn { font-size: 10px; padding: 5px 2px; }
+    .slider-row { grid-template-columns: 54px 1fr 48px; gap: 5px; }
+  }
+
+  .disabled-area {
+    opacity: 0.45;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+</style>
+</head>
+<body>
+
+  <!-- Header -->
+  <div class="header">
+    <div class="brand">
+      <div class="brand-title">FPS HUD</div>
+      <span id="resTag" class="res-tag" title="현재 OBS 캔버스 해상도에 맞춰 프리셋이 자동 스케일됩니다">1080p</span>
+    </div>
+    <div class="header-right">
+      <button id="connPill" class="conn-pill" title="OBS WebSocket 연결 설정 열기">
+        <span class="dot"></span>
+        <span id="connText">미연결</span>
+      </button>
+      <button id="btnRefreshAll" class="text-btn" title="OBS 소스·장면 새로고침">새로고침</button>
+    </div>
+  </div>
+
+  <!-- WebSocket Connection Settings -->
+  <div id="connPanel" class="card conn-panel">
+    <div class="card-title">
+      <span>OBS WebSocket 연결 설정</span>
+      <button id="btnCloseConn" class="text-btn" style="padding:2px 7px;">닫기</button>
+    </div>
+    <div class="conn-hint">
+      OBS 상단 <b>도구 &gt; WebSocket 서버 설정</b>에서<br/>
+      <b>WebSocket 서버 활성화</b>를 켜주세요. (기본 포트: <b>4455</b>)
+    </div>
+    <div id="connError" class="conn-error"></div>
+    <div class="field-row">
+      <span class="field-label">포트</span>
+      <input id="wsPort" type="text" value="4455" placeholder="4455" />
+    </div>
+    <div class="field-row">
+      <span class="field-label">비밀번호</span>
+      <input id="wsPass" type="password" placeholder="인증 해제 시 비워두세요" />
+    </div>
+    <div class="btn-row">
+      <button id="btnConnect" class="btn primary">연결하기</button>
+    </div>
+  </div>
+
+  <!-- Main Controls -->
+  <div id="mainControls" class="disabled-area">
+
+    <!-- Power Toggle & Auto Create -->
+    <div class="hero-row">
+      <button id="btnPower" class="power-btn">
+        <span id="powerLabel">HUD 꺼짐</span>
+        <span class="switch-track"><span class="switch-thumb"></span></span>
+      </button>
+      <button id="btnCreate" class="create-btn" title="현재 방송 장면에 FPS HUD 위젯을 생성/적용합니다">위젯 생성</button>
+    </div>
+
+    <!-- Game Presets -->
+    <div class="card">
+      <div class="card-title"><span>게임 프리셋</span></div>
+      <div class="preset-grid">
+        <button class="preset-btn ow active" data-preset="ow2">
+          <span class="preset-bar bar-ow"></span>
+          <span class="preset-name">오버워치2</span>
+          <span class="preset-sub">스킬 · 총알</span>
+        </button>
+        <button class="preset-btn apex" data-preset="apex_weapon">
+          <span class="preset-bar bar-apex"></span>
+          <span class="preset-name">에이펙스</span>
+          <span class="preset-sub">무기 · 총알</span>
+        </button>
+        <button class="preset-btn apex" data-preset="apex_full">
+          <span class="preset-bar bar-apex"></span>
+          <span class="preset-name">에이펙스 전체</span>
+          <span class="preset-sub">수류탄 + 무기</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Visual Style & Theme -->
+    <div class="card">
+      <div class="card-title"><span>표시 스타일</span></div>
+      <div class="seg-grid">
+        <button class="seg-btn active" data-style="card">둥근 카드</button>
+        <button class="seg-btn" data-style="feather_soft">페더링 약</button>
+        <button class="seg-btn" data-style="feather_strong">페더링 강</button>
+        <button class="seg-btn" data-style="none">원본</button>
+      </div>
+
+      <div id="themeWrap" class="theme-wrap">
+        <div class="theme-grid">
+          <button class="theme-btn active" data-theme="overwatch">
+            <span class="swatch sw-ow"></span><span>오버워치</span>
+          </button>
+          <button class="theme-btn" data-theme="apex">
+            <span class="swatch sw-apex"></span><span>에이펙스</span>
+          </button>
+          <button class="theme-btn" data-theme="glass">
+            <span class="swatch sw-glass"></span><span>글래스</span>
+          </button>
+          <button class="theme-btn" data-theme="minimal">
+            <span class="swatch sw-minimal"></span><span>미니멀</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="slider-row">
+        <span class="slider-label">투명도</span>
+        <input id="slOpacity" type="range" min="30" max="100" step="1" value="98" />
+        <span id="valOpacity" class="val-badge">98%</span>
+      </div>
+      <div class="slider-row">
+        <span class="slider-label">대비(선명)</span>
+        <input id="slContrast" type="range" min="-0.30" max="0.50" step="0.02" value="0.05" />
+        <span id="valContrast" class="val-badge">+0.05</span>
+      </div>
+    </div>
+
+    <!-- Source & Scene Selection -->
+    <div class="card">
+      <div class="card-title"><span>캡처 소스 및 방송 장면</span></div>
+      <div class="field-row">
+        <span class="field-label">게임 소스</span>
+        <select id="selGameSource">
+          <option value="">-- 게임 캡처 소스 선택 --</option>
+        </select>
+      </div>
+      <div class="field-row">
+        <span class="field-label">방송 장면</span>
+        <select id="selTargetScene">
+          <option value="__CURRENT__">현재 보고 있는 장면 (자동)</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Position & Scale Accordion -->
+    <details class="card" open>
+      <summary>
+        <span class="acc-title">체력바 위 위치 · 크기 조절</span>
+        <span class="acc-state"></span>
+      </summary>
+      <div class="details-body">
+        <div class="slider-row">
+          <span class="slider-label">위치 X</span>
+          <input id="slPosX" type="range" min="-100" max="1920" step="2" value="40" />
+          <input id="numPosX" class="num-input" type="number" value="40" />
+        </div>
+        <div class="slider-row">
+          <span class="slider-label">위치 Y</span>
+          <input id="slPosY" type="range" min="-100" max="1080" step="2" value="755" />
+          <input id="numPosY" class="num-input" type="number" value="755" />
+        </div>
+        <div class="slider-row">
+          <span class="slider-label">크기 (%)</span>
+          <input id="slScale" type="range" min="40" max="150" step="1" value="85" />
+          <input id="numScale" class="num-input" type="number" value="85" />
+        </div>
+        <div class="btn-row">
+          <button id="btnImportPos" class="btn">OBS 위치 불러오기</button>
+          <button id="btnResetPreset" class="btn">프리셋 기본값</button>
+        </div>
+      </div>
+    </details>
+
+    <!-- Crop Region Accordion -->
+    <details class="card">
+      <summary>
+        <span class="acc-title">우측 하단 자르기 영역</span>
+        <span class="acc-state"></span>
+      </summary>
+      <div class="details-body">
+        <div class="slider-row">
+          <span class="slider-label">시작 X</span>
+          <input id="slCropX" type="range" min="0" max="1920" step="2" value="1410" />
+          <input id="numCropX" class="num-input" type="number" value="1410" />
+        </div>
+        <div class="slider-row">
+          <span class="slider-label">시작 Y</span>
+          <input id="slCropY" type="range" min="0" max="1080" step="2" value="920" />
+          <input id="numCropY" class="num-input" type="number" value="920" />
+        </div>
+        <div class="slider-row">
+          <span class="slider-label">너비 W</span>
+          <input id="slCropW" type="range" min="100" max="900" step="2" value="490" />
+          <input id="numCropW" class="num-input" type="number" value="490" />
+        </div>
+        <div class="slider-row">
+          <span class="slider-label">높이 H</span>
+          <input id="slCropH" type="range" min="60" max="400" step="2" value="155" />
+          <input id="numCropH" class="num-input" type="number" value="155" />
+        </div>
+        <div class="btn-row">
+          <button id="btnOw4Skill" class="btn">오버워치 4스킬 확장</button>
+        </div>
+      </div>
+    </details>
+
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 상수 및 1080p 기준 프리셋 (해상도가 QHD/4K/720p여도 자동 비율 스케일링)
+  // =========================================================================
+  const INTERNAL_CROP_SCENE   = '[FPS HUD 내부] 게임크롭';
+  const INTERNAL_FRAME_SOURCE = '[FPS HUD 내부] 카드 프레임';
+  const WIDGET_SCENE          = '[FPS HUD] 스킬·총알 위젯';
+
+  const FILTER_CROP           = 'FPS HUD 영역 자르기';
+  const FILTER_MASK           = 'FPS HUD 스타일 마스크';
+  const FILTER_COLOR          = 'FPS HUD 투명도/선명도';
+  const FILTER_WIDGET_CROP    = 'FPS HUD 위젯 크기 자르기';
+
+  const ASSET_INNER_W = 980.0;
+  const ASSET_INNER_H = 300.0;
+  const ASSET_PAD     = 30.0;
+
+  const PRESETS_1080P = {
+    ow2: {
+      label: '오버워치2 (스킬·총알)',
+      crop_x: 1410, crop_y: 920, crop_w: 490, crop_h: 155,
+      pos_x: 40, pos_y: 755, scale_pct: 85, frame_theme: 'overwatch'
+    },
+    apex_weapon: {
+      label: '에이펙스 (무기·총알)',
+      crop_x: 1495, crop_y: 940, crop_w: 405, crop_h: 130,
+      pos_x: 24, pos_y: 620, scale_pct: 90, frame_theme: 'apex'
+    },
+    apex_full: {
+      label: '에이펙스 (수류탄+무기 전체)',
+      crop_x: 1290, crop_y: 940, crop_w: 610, crop_h: 130,
+      pos_x: 24, pos_y: 635, scale_pct: 78, frame_theme: 'apex'
+    }
+  };
+
+  const MASK_FILES = {
+    card: 'mask_rounded.png',
+    feather_soft: 'mask_feather_soft.png',
+    feather_strong: 'mask_feather_strong.png'
+  };
+
+  const FRAME_FILES = {
+    overwatch: 'frame_overwatch.png',
+    apex: 'frame_apex.png',
+    glass: 'frame_glass.png',
+    minimal: 'frame_minimal.png'
+  };
+
+  const isInternalName = (n) =>
+    n === INTERNAL_CROP_SCENE || n === INTERNAL_FRAME_SOURCE || n === WIDGET_SCENE;
+
+  // =========================================================================
+  // 에셋 경로 자동 감지 (어느 드라이브/한글 폴더에 압축 해제해도 자동 인식)
+  // =========================================================================
+  function getBaseDir() {
+    try {
+      let p = decodeURIComponent(window.location.pathname || '');
+      if (/^\/[A-Za-z]:/.test(p)) p = p.slice(1);
+      const idx = p.lastIndexOf('/');
+      if (idx >= 0) return p.slice(0, idx + 1);
+    } catch (_) {}
+    return '';
+  }
+
+  const BASE_DIR = getBaseDir();
+  const assetPath = (fn) => BASE_DIR + 'assets/' + fn;
+
+  // =========================================================================
+  // 안전한 localStorage 헬퍼
+  // =========================================================================
+  function saveStore(key, val) {
+    try { localStorage.setItem('fps_hud_' + key, JSON.stringify(val)); } catch (_) {}
+  }
+  function loadStore(key, fallback) {
+    try {
+      const raw = localStorage.getItem('fps_hud_' + key);
+      return raw !== null ? JSON.parse(raw) : fallback;
+    } catch (_) { return fallback; }
+  }
+
+  // =========================================================================
+  // Pure-JS SHA-256 + Base64 (file:/// 환경에서도 crypto.subtle 없이 인증)
+  // =========================================================================
+  function sha256Base64(str) {
+    const utf8 = unescape(encodeURIComponent(str));
+    const bytes = new Uint8Array(utf8.length);
+    for (let i = 0; i < utf8.length; i++) bytes[i] = utf8.charCodeAt(i);
+
+    const K = [
+      0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+      0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+      0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+      0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+      0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+      0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+      0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+      0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+    ];
+    let H0 = 0x6a09e667, H1 = 0xbb67ae85, H2 = 0x3c6ef372, H3 = 0xa54ff53a;
+    let H4 = 0x510e527f, H5 = 0x9b05688c, H6 = 0x1f83d9ab, H7 = 0x5be0cd19;
+
+    const bitLen = bytes.length * 8;
+    const padLen = ((bytes.length + 9 + 63) >> 6) << 6;
+    const padded = new Uint8Array(padLen);
+    padded.set(bytes);
+    padded[bytes.length] = 0x80;
+    const dv = new DataView(padded.buffer);
+    dv.setUint32(padLen - 8, Math.floor(bitLen / 0x100000000), false);
+    dv.setUint32(padLen - 4, bitLen >>> 0, false);
+
+    const W = new Uint32Array(64);
+    const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+
+    for (let off = 0; off < padLen; off += 64) {
+      for (let i = 0; i < 16; i++) W[i] = dv.getUint32(off + i * 4, false);
+      for (let i = 16; i < 64; i++) {
+        const s0 = rotr(W[i-15], 7) ^ rotr(W[i-15], 18) ^ (W[i-15] >>> 3);
+        const s1 = rotr(W[i-2], 17) ^ rotr(W[i-2], 19) ^ (W[i-2] >>> 10);
+        W[i] = (W[i-16] + s0 + W[i-7] + s1) >>> 0;
+      }
+      let a = H0, b = H1, c = H2, d = H3, e = H4, f = H5, g = H6, h = H7;
+      for (let i = 0; i < 64; i++) {
+        const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+        const ch = (e & f) ^ (~e & g);
+        const t1 = (h + S1 + ch + K[i] + W[i]) >>> 0;
+        const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+        const maj = (a & b) ^ (a & c) ^ (b & c);
+        const t2 = (S0 + maj) >>> 0;
+        h = g; g = f; f = e; e = (d + t1) >>> 0;
+        d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      H0 = (H0 + a) >>> 0; H1 = (H1 + b) >>> 0; H2 = (H2 + c) >>> 0; H3 = (H3 + d) >>> 0;
+      H4 = (H4 + e) >>> 0; H5 = (H5 + f) >>> 0; H6 = (H6 + g) >>> 0; H7 = (H7 + h) >>> 0;
+    }
+
+    const digest = new Uint8Array(32);
+    const outDv = new DataView(digest.buffer);
+    [H0,H1,H2,H3,H4,H5,H6,H7].forEach((v, idx) => outDv.setUint32(idx * 4, v, false));
+    let bin = '';
+    for (let i = 0; i < 32; i++) bin += String.fromCharCode(digest[i]);
+    return btoa(bin);
+  }
+
+  // =========================================================================
+  // OBS WebSocket v5 클라이언트
+  // =========================================================================
+  class ObsWsClient {
+    constructor() {
+      this.ws = null;
+      this.connected = false;
+      this.reqSeq = 1;
+      this.pending = new Map();
+      this.onStatus = () => {};
+      this.onEvent = () => {};
+      this.reconnectTimer = null;
+      this.manualDisconnect = false;
+    }
+
+    connect(port, password) {
+      this.disconnect(true);
+      this.manualDisconnect = false;
+      this.port = String(port || '4455').trim();
+      this.password = password || '';
+      this.onStatus('connecting');
+
+      try {
+        this.ws = new WebSocket(`ws://127.0.0.1:${this.port}`);
+      } catch (_) {
+        this.onStatus('error', 'WebSocket 연결을 시작할 수 없습니다.');
+        return;
+      }
+
+      this.ws.onmessage = (ev) => {
+        let msg;
+        try { msg = JSON.parse(ev.data); } catch (_) { return; }
+        const { op, d } = msg;
+
+        if (op === 0) {
+          const identify = {
+            rpcVersion: 1,
+            eventSubscriptions: (1 << 2) | (1 << 3) | (1 << 5) | (1 << 7)
+          };
+          if (d && d.authentication) {
+            const secret = sha256Base64(this.password + d.authentication.salt);
+            identify.authentication = sha256Base64(secret + d.authentication.challenge);
+          }
+          this.ws.send(JSON.stringify({ op: 1, d: identify }));
+        } else if (op === 2) {
+          this.connected = true;
+          this.onStatus('connected');
+        } else if (op === 5) {
+          this.onEvent(d.eventType, d.eventData || {});
+        } else if (op === 7) {
+          const entry = this.pending.get(d.requestId);
+          if (entry) {
+            this.pending.delete(d.requestId);
+            if (d.requestStatus && d.requestStatus.result) {
+              entry.resolve(d.responseData || {});
+            } else {
+              const err = new Error(d.requestStatus?.comment || `OBS Error ${d.requestStatus?.code}`);
+              err.code = d.requestStatus?.code;
+              entry.reject(err);
+            }
+          }
+        }
+      };
+
+      this.ws.onclose = (ev) => {
+        const wasConnected = this.connected;
+        this.connected = false;
+        this.rejectAll(new Error('OBS 연결이 종료되었습니다.'));
+        if (ev.code === 4009) {
+          this.onStatus('auth_error', '비밀번호가 일치하지 않습니다. WebSocket 비밀번호를 확인해 주세요.');
+          return;
+        }
+        this.onStatus('disconnected', wasConnected ? '' : 'OBS WebSocket 서버에 연결할 수 없습니다.');
+        if (!this.manualDisconnect) {
+          this.reconnectTimer = setTimeout(() => this.connect(this.port, this.password), 3500);
+        }
+      };
+
+      this.ws.onerror = () => {};
+    }
+
+    disconnect(silent = false) {
+      this.manualDisconnect = true;
+      if (this.reconnectTimer) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null; }
+      if (this.ws) {
+        try { this.ws.onclose = null; this.ws.close(); } catch (_) {}
+        this.ws = null;
+      }
+      this.connected = false;
+      this.rejectAll(new Error('Disconnected'));
+      if (!silent) this.onStatus('disconnected');
+    }
+
+    rejectAll(err) {
+      for (const [, p] of this.pending) p.reject(err);
+      this.pending.clear();
+    }
+
+    call(requestType, requestData = {}) {
+      if (!this.ws || !this.connected) {
+        return Promise.reject(new Error('OBS에 연결되어 있지 않습니다.'));
+      }
+      const requestId = 'req_' + (this.reqSeq++);
+      return new Promise((resolve, reject) => {
+        this.pending.set(requestId, { resolve, reject });
+        this.ws.send(JSON.stringify({ op: 6, d: { requestType, requestId, requestData } }));
+      });
+    }
+  }
+
+  // =========================================================================
+  // 상태 관리 & 해상도 자동 스케일링
+  // =========================================================================
+  const state = {
+    preset:       loadStore('preset', 'ow2'),
+    game_source:  loadStore('game_source', ''),
+    target_scene: loadStore('target_scene', '__CURRENT__'),
+    style:        loadStore('style', 'card'),
+    frame_theme:  loadStore('frame_theme', 'overwatch'),
+    hud_opacity:  loadStore('hud_opacity', 98),
+    hud_contrast: loadStore('hud_contrast', 0.05),
+    crop_x:       loadStore('crop_x', 1410),
+    crop_y:       loadStore('crop_y', 920),
+    crop_w:       loadStore('crop_w', 490),
+    crop_h:       loadStore('crop_h', 155),
+    pos_x:        loadStore('pos_x', 40),
+    pos_y:        loadStore('pos_y', 755),
+    scale_pct:    loadStore('scale_pct', 85),
+    visible:      false,
+    widgetExists: false,
+    canvasW:      1920,
+    canvasH:      1080,
+    currentScene: '',
+    allScenes:    [],
+    allInputs:    []
+  };
+
+  function scaledPreset(key) {
+    const p = PRESETS_1080P[key] || PRESETS_1080P.ow2;
+    const rx = state.canvasW / 1920;
+    const ry = state.canvasH / 1080;
+    return {
+      label:       p.label,
+      crop_x:      Math.round(p.crop_x * rx),
+      crop_y:      Math.round(p.crop_y * ry),
+      crop_w:      Math.round(p.crop_w * rx),
+      crop_h:      Math.round(p.crop_h * ry),
+      pos_x:       Math.round(p.pos_x * rx),
+      pos_y:       Math.round(p.pos_y * ry),
+      scale_pct:   p.scale_pct,
+      frame_theme: p.frame_theme
+    };
+  }
+
+  function detectClosestPreset(cropX, cropW) {
+    const rx = state.canvasW / 1920;
+    const nx = cropX / rx;
+    const nw = cropW / rx;
+    let best = state.preset;
+    let bestDist = Infinity;
+    for (const [k, p] of Object.entries(PRESETS_1080P)) {
+      const d = Math.abs(nx - p.crop_x) + Math.abs(nw - p.crop_w);
+      if (d < bestDist) { bestDist = d; best = k; }
+    }
+    return bestDist < 120 ? best : state.preset;
+  }
+
+  function persistState() {
+    ['preset','game_source','target_scene','style','frame_theme',
+     'hud_opacity','hud_contrast','crop_x','crop_y','crop_w','crop_h',
+     'pos_x','pos_y','scale_pct'].forEach(k => saveStore(k, state[k]));
+  }
+
+  // =========================================================================
+  // DOM 참조
+  // =========================================================================
+  const $ = (id) => document.getElementById(id);
+  const el = {
+    resTag:         $('resTag'),
+    connPill:       $('connPill'),
+    connText:       $('connText'),
+    connPanel:      $('connPanel'),
+    connError:      $('connError'),
+    wsPort:         $('wsPort'),
+    wsPass:         $('wsPass'),
+    btnConnect:     $('btnConnect'),
+    btnCloseConn:   $('btnCloseConn'),
+    btnRefreshAll:  $('btnRefreshAll'),
+    mainControls:   $('mainControls'),
+    btnPower:       $('btnPower'),
+    powerLabel:     $('powerLabel'),
+    btnCreate:      $('btnCreate'),
+    themeWrap:      $('themeWrap'),
+    slOpacity:      $('slOpacity'),
+    valOpacity:     $('valOpacity'),
+    slContrast:     $('slContrast'),
+    valContrast:    $('valContrast'),
+    selGameSource:  $('selGameSource'),
+    selTargetScene: $('selTargetScene'),
+    slPosX:         $('slPosX'),   numPosX:   $('numPosX'),
+    slPosY:         $('slPosY'),   numPosY:   $('numPosY'),
+    slScale:        $('slScale'),  numScale:  $('numScale'),
+    slCropX:        $('slCropX'),  numCropX:  $('numCropX'),
+    slCropY:        $('slCropY'),  numCropY:  $('numCropY'),
+    slCropW:        $('slCropW'),  numCropW:  $('numCropW'),
+    slCropH:        $('slCropH'),  numCropH:  $('numCropH'),
+    btnImportPos:   $('btnImportPos'),
+    btnResetPreset: $('btnResetPreset'),
+    btnOw4Skill:    $('btnOw4Skill'),
+    toast:          $('toast')
+  };
+
+  let toastTimer = null;
+  function showToast(msg) {
+    el.toast.textContent = msg;
+    el.toast.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.toast.classList.remove('show'), 2100);
+  }
+
+  function updateSliderBoundsForCanvas() {
+    const maxW = Math.max(1920, state.canvasW);
+    const maxH = Math.max(1080, state.canvasH);
+    el.slPosX.max  = maxW;
+    el.slPosY.max  = maxH;
+    el.slCropX.max = maxW;
+    el.slCropY.max = maxH;
+    el.slCropW.max = Math.round(maxW * 0.55);
+    el.slCropH.max = Math.round(maxH * 0.45);
+    el.resTag.textContent = `${state.canvasH}p`;
+  }
+
+  function renderUI() {
+    el.btnPower.classList.toggle('is-on', !!state.visible);
+    el.powerLabel.textContent = state.visible ? 'HUD 켜짐' : 'HUD 꺼짐';
+
+    document.querySelectorAll('.preset-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.preset === state.preset);
+    });
+    document.querySelectorAll('.seg-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.style === state.style);
+    });
+    el.themeWrap.classList.toggle('hidden', state.style !== 'card');
+    document.querySelectorAll('.theme-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.theme === state.frame_theme);
+    });
+
+    el.slOpacity.value = state.hud_opacity;
+    el.valOpacity.textContent = `${state.hud_opacity}%`;
+    el.slContrast.value = state.hud_contrast;
+    const cVal = Number(state.hud_contrast);
+    el.valContrast.textContent = (cVal >= 0 ? '+' : '') + cVal.toFixed(2);
+
+    el.slPosX.value = el.numPosX.value = state.pos_x;
+    el.slPosY.value = el.numPosY.value = state.pos_y;
+    el.slScale.value = el.numScale.value = state.scale_pct;
+    el.slCropX.value = el.numCropX.value = state.crop_x;
+    el.slCropY.value = el.numCropY.value = state.crop_y;
+    el.slCropW.value = el.numCropW.value = state.crop_w;
+    el.slCropH.value = el.numCropH.value = state.crop_h;
+
+    if (state.game_source) el.selGameSource.value = state.game_source;
+    el.selTargetScene.value = state.target_scene || '__CURRENT__';
+  }
+
+  // =========================================================================
+  // OBS 제어 핵심 로직 (고속 부분 업데이트 + 전체 동기화 분리 최적화)
+  // =========================================================================
+  const obs = new ObsWsClient();
+
+  function computePadding(cropW, cropH) {
+    return {
+      padX: Math.max(4, Math.round(cropW * ASSET_PAD / ASSET_INNER_W)),
+      padY: Math.max(4, Math.round(cropH * ASSET_PAD / ASSET_INNER_H))
+    };
+  }
+
+  function resolveTargetScene() {
+    if (state.target_scene && state.target_scene !== '__CURRENT__') return state.target_scene;
+    if (state.currentScene && !isInternalName(state.currentScene)) return state.currentScene;
+    return state.allScenes.find(s => !isInternalName(s)) || null;
+  }
+
+  async function ensureScene(sceneName) {
+    try { await obs.call('CreateScene', { sceneName }); }
+    catch (e) { if (e.code !== 601) throw e; }
+  }
+
+  function adjustFilterSettings(kind, s) {
+    const out = { ...s };
+    if ((kind === 'mask_filter' || kind === 'color_filter') && typeof out.opacity === 'number' && out.opacity <= 1.0) {
+      out.opacity = Math.round(out.opacity * 100);
+    }
+    return out;
+  }
+
+  async function ensureFilter(sourceName, filterName, primaryKind, fallbackKind, filterSettings, enabled) {
+    const listRes = await obs.call('GetSourceFilterList', { sourceName });
+    const existing = (listRes.filters || []).find(f => f.filterName === filterName);
+    if (existing) {
+      await obs.call('SetSourceFilterSettings', {
+        sourceName, filterName, filterSettings: adjustFilterSettings(existing.filterKind, filterSettings), overlay: true
+      });
+      await obs.call('SetSourceFilterEnabled', { sourceName, filterName, filterEnabled: enabled });
+      return;
+    }
+    try {
+      await obs.call('CreateSourceFilter', {
+        sourceName, filterName, filterKind: primaryKind,
+        filterSettings: adjustFilterSettings(primaryKind, filterSettings)
+      });
+    } catch (e) {
+      if (!fallbackKind) throw e;
+      await obs.call('CreateSourceFilter', {
+        sourceName, filterName, filterKind: fallbackKind,
+        filterSettings: adjustFilterSettings(fallbackKind, filterSettings)
+      });
+    }
+    await obs.call('SetSourceFilterEnabled', { sourceName, filterName, filterEnabled: enabled });
+  }
+
+  async function findSceneItemId(sceneName, sourceName) {
+    try {
+      const r = await obs.call('GetSceneItemId', { sceneName, sourceName });
+      return r.sceneItemId;
+    } catch (_) { return null; }
+  }
+
+  async function refreshListsAndHydrate() {
+    if (!obs.connected) return;
+    try {
+      const [vidRes, sceneRes, inputRes] = await Promise.all([
+        obs.call('GetVideoSettings'),
+        obs.call('GetSceneList'),
+        obs.call('GetInputList')
+      ]);
+
+      state.canvasW = vidRes.baseWidth || 1920;
+      state.canvasH = vidRes.baseHeight || 1080;
+      updateSliderBoundsForCanvas();
+
+      state.currentScene = sceneRes.currentProgramSceneName || '';
+      state.allScenes = (sceneRes.scenes || []).map(s => s.sceneName).reverse();
+      state.allInputs = (inputRes.inputs || []).filter(i => !isInternalName(i.inputName));
+
+      const prevGame = state.game_source;
+      el.selGameSource.innerHTML = '<option value="">-- 게임 캡처 소스 선택 --</option>';
+      const captureKinds = new Set(['game_capture', 'window_capture', 'monitor_capture', 'dshow_input']);
+      const sortedInputs = [...state.allInputs].sort((a, b) => {
+        const pa = captureKinds.has(a.inputKind) ? 0 : 1;
+        const pb = captureKinds.has(b.inputKind) ? 0 : 1;
+        return pa - pb || a.inputName.localeCompare(b.inputName);
+      });
+      for (const inp of sortedInputs) {
+        const opt = document.createElement('option');
+        opt.value = inp.inputName;
+        opt.textContent = inp.inputName;
+        el.selGameSource.appendChild(opt);
+      }
+
+      el.selTargetScene.innerHTML = '<option value="__CURRENT__">현재 보고 있는 장면 (자동)</option>';
+      for (const sc of state.allScenes) {
+        if (isInternalName(sc)) continue;
+        const opt = document.createElement('option');
+        opt.value = sc;
+        opt.textContent = sc;
+        el.selTargetScene.appendChild(opt);
+      }
+
+      state.widgetExists = state.allScenes.includes(WIDGET_SCENE);
+
+      if (state.allScenes.includes(INTERNAL_CROP_SCENE)) {
+        try {
+          const [itemsRes, fltRes] = await Promise.all([
+            obs.call('GetSceneItemList', { sceneName: INTERNAL_CROP_SCENE }),
+            obs.call('GetSourceFilterList', { sourceName: INTERNAL_CROP_SCENE })
+          ]);
+          const firstItem = (itemsRes.sceneItems || [])[0];
+          if (firstItem?.sourceName) state.game_source = firstItem.sourceName;
+
+          for (const f of (fltRes.filters || [])) {
+            const fs = f.filterSettings || {};
+            if (f.filterName === FILTER_CROP) {
+              if (typeof fs.left === 'number') state.crop_x = Math.round(fs.left);
+              if (typeof fs.top === 'number')  state.crop_y = Math.round(fs.top);
+              if (typeof fs.cx === 'number')   state.crop_w = Math.round(fs.cx);
+              if (typeof fs.cy === 'number')   state.crop_h = Math.round(fs.cy);
+              state.preset = detectClosestPreset(state.crop_x, state.crop_w);
+            } else if (f.filterName === FILTER_MASK) {
+              if (!f.filterEnabled) {
+                state.style = 'none';
+              } else {
+                const img = String(fs.image_path || '');
+                if (img.includes('feather_strong')) state.style = 'feather_strong';
+                else if (img.includes('feather_soft')) state.style = 'feather_soft';
+                else state.style = 'card';
+              }
+            } else if (f.filterName === FILTER_COLOR) {
+              if (typeof fs.opacity === 'number') {
+                state.hud_opacity = Math.round(fs.opacity <= 1.0 ? fs.opacity * 100 : fs.opacity);
+              }
+              if (typeof fs.contrast === 'number') {
+                state.hud_contrast = Number(fs.contrast.toFixed(2));
+              }
+            }
+          }
+        } catch (_) {}
+      } else {
+        const p = scaledPreset(state.preset);
+        state.crop_x = p.crop_x; state.crop_y = p.crop_y;
+        state.crop_w = p.crop_w; state.crop_h = p.crop_h;
+        state.pos_x  = p.pos_x;  state.pos_y  = p.pos_y;
+        state.scale_pct = p.scale_pct;
+      }
+
+      if ((inputRes.inputs || []).some(i => i.inputName === INTERNAL_FRAME_SOURCE)) {
+        try {
+          const frSet = await obs.call('GetInputSettings', { inputName: INTERNAL_FRAME_SOURCE });
+          const fp = String(frSet.inputSettings?.file || '');
+          if (fp.includes('frame_apex')) state.frame_theme = 'apex';
+          else if (fp.includes('frame_glass')) state.frame_theme = 'glass';
+          else if (fp.includes('frame_minimal')) state.frame_theme = 'minimal';
+          else if (fp.includes('frame_overwatch')) state.frame_theme = 'overwatch';
+        } catch (_) {}
+      }
+
+      if (!state.game_source || !sortedInputs.some(i => i.inputName === state.game_source)) {
+        const autoGame = sortedInputs.find(i => i.inputKind === 'game_capture');
+        state.game_source = autoGame ? autoGame.inputName : (prevGame || '');
+      }
+
+      await syncVisibilityAndTransformFromOBS();
+      renderUI();
+    } catch (e) {
+      console.error('Hydrate error:', e);
+    }
+  }
+
+  async function syncVisibilityAndTransformFromOBS() {
+    const target = resolveTargetScene();
+    if (!target) { state.visible = false; return; }
+    const itemId = await findSceneItemId(target, WIDGET_SCENE);
+    if (itemId === null) { state.visible = false; return; }
+    try {
+      const [enRes, trRes] = await Promise.all([
+        obs.call('GetSceneItemEnabled', { sceneName: target, sceneItemId: itemId }),
+        obs.call('GetSceneItemTransform', { sceneName: target, sceneItemId: itemId })
+      ]);
+      state.visible = !!enRes.sceneItemEnabled;
+      const t = trRes.sceneItemTransform;
+      if (t) {
+        state.pos_x = Math.round(t.positionX || 0);
+        state.pos_y = Math.round(t.positionY || 0);
+        state.scale_pct = Math.max(40, Math.min(150, Math.round((t.scaleX || 1) * 100)));
+      }
+    } catch (_) {}
+  }
+
+  async function fastUpdateTransform() {
+    if (!obs.connected || !state.widgetExists) return;
+    const target = resolveTargetScene();
+    if (!target) return;
+    const itemId = await findSceneItemId(target, WIDGET_SCENE);
+    if (itemId === null) return;
+    const sc = state.scale_pct / 100.0;
+    await obs.call('SetSceneItemTransform', {
+      sceneName: target,
+      sceneItemId: itemId,
+      sceneItemTransform: {
+        positionX: state.pos_x,
+        positionY: state.pos_y,
+        scaleX: sc,
+        scaleY: sc,
+        alignment: 5,
+        boundsType: 'OBS_BOUNDS_NONE'
+      }
+    });
+  }
+
+  async function fastUpdateAppearance() {
+    if (!obs.connected || !state.widgetExists) return;
+    const maskFile = MASK_FILES[state.style] || null;
+    const needColor = state.hud_opacity < 100 || Math.abs(state.hud_contrast) > 0.001;
+    const frameFile = FRAME_FILES[state.frame_theme] || 'frame_overwatch.png';
+
+    await ensureFilter(INTERNAL_CROP_SCENE, FILTER_MASK, 'mask_filter_v2', 'mask_filter',
+      maskFile
+        ? { type: 'mask_alpha_filter.effect', image_path: assetPath(maskFile), stretch: true, color: 0xFFFFFF, opacity: 1.0 }
+        : { type: 'mask_alpha_filter.effect', stretch: true },
+      !!maskFile
+    );
+    await ensureFilter(INTERNAL_CROP_SCENE, FILTER_COLOR, 'color_filter_v2', 'color_filter', {
+      opacity: state.hud_opacity / 100.0,
+      contrast: state.hud_contrast
+    }, needColor);
+
+    const frameItemId = await findSceneItemId(WIDGET_SCENE, INTERNAL_FRAME_SOURCE);
+    if (frameItemId !== null) {
+      await Promise.all([
+        obs.call('SetInputSettings', {
+          inputName: INTERNAL_FRAME_SOURCE,
+          inputSettings: { file: assetPath(frameFile), unload: false },
+          overlay: true
+        }),
+        obs.call('SetSceneItemEnabled', {
+          sceneName: WIDGET_SCENE, sceneItemId: frameItemId, sceneItemEnabled: state.style === 'card'
+        })
+      ]);
+    }
+  }
+
+  async function fastUpdateCrop() {
+    if (!obs.connected || !state.widgetExists) return;
+    const { padX, padY } = computePadding(state.crop_w, state.crop_h);
+    const totalW = state.crop_w + 2 * padX;
+    const totalH = state.crop_h + 2 * padY;
+
+    await Promise.all([
+      ensureFilter(INTERNAL_CROP_SCENE, FILTER_CROP, 'crop_filter', null, {
+        relative: false, left: state.crop_x, top: state.crop_y, cx: state.crop_w, cy: state.crop_h
+      }, true),
+      ensureFilter(WIDGET_SCENE, FILTER_WIDGET_CROP, 'crop_filter', null, {
+        relative: false, left: 0, top: 0, cx: totalW, cy: totalH
+      }, true)
+    ]);
+
+    const [cropItemId, frameItemId] = await Promise.all([
+      findSceneItemId(WIDGET_SCENE, INTERNAL_CROP_SCENE),
+      findSceneItemId(WIDGET_SCENE, INTERNAL_FRAME_SOURCE)
+    ]);
+    const tasks = [];
+    if (cropItemId !== null) {
+      tasks.push(obs.call('SetSceneItemTransform', {
+        sceneName: WIDGET_SCENE, sceneItemId: cropItemId,
+        sceneItemTransform: { positionX: padX, positionY: padY, scaleX: 1, scaleY: 1, alignment: 5, boundsType: 'OBS_BOUNDS_NONE' }
+      }));
+    }
+    if (frameItemId !== null) {
+      tasks.push(obs.call('SetSceneItemTransform', {
+        sceneName: WIDGET_SCENE, sceneItemId: frameItemId,
+        sceneItemTransform: {
+          positionX: 0, positionY: 0, alignment: 5,
+          boundsType: 'OBS_BOUNDS_STRETCH', boundsAlignment: 5,
+          boundsWidth: totalW, boundsHeight: totalH
+        }
+      }));
+    }
+    await Promise.all(tasks);
+  }
+
+  let workQueue = Promise.resolve();
+  function enqueue(fn, toastMsg = '') {
+    workQueue = workQueue.then(async () => {
+      await fn();
+      persistState();
+      renderUI();
+      if (toastMsg) showToast(toastMsg);
+    }).catch(err => {
+      console.error('OBS op error:', err);
+      showToast('적용 오류: ' + err.message);
+    });
+    return workQueue;
+  }
+
+  async function runFullSync({ createIfMissing = false, updateTransform = false } = {}) {
+    if (!obs.connected) return;
+    if (!state.game_source) {
+      if (createIfMissing) showToast('먼저 게임 캡처 소스를 선택해 주세요.');
+      return;
+    }
+    if (!createIfMissing && !state.widgetExists) return;
+
+    const { padX, padY } = computePadding(state.crop_w, state.crop_h);
+    const totalW = state.crop_w + 2 * padX;
+    const totalH = state.crop_h + 2 * padY;
+
+    await ensureScene(INTERNAL_CROP_SCENE);
+    const cropItemsRes = await obs.call('GetSceneItemList', { sceneName: INTERNAL_CROP_SCENE });
+    let gameItemId = null;
+    for (const it of (cropItemsRes.sceneItems || [])) {
+      if (it.sourceName === state.game_source && gameItemId === null) {
+        gameItemId = it.sceneItemId;
+      } else {
+        await obs.call('RemoveSceneItem', { sceneName: INTERNAL_CROP_SCENE, sceneItemId: it.sceneItemId });
+      }
+    }
+    if (gameItemId === null) {
+      const r = await obs.call('CreateSceneItem', {
+        sceneName: INTERNAL_CROP_SCENE, sourceName: state.game_source, sceneItemEnabled: true
+      });
+      gameItemId = r.sceneItemId;
+    }
+    await obs.call('SetSceneItemTransform', {
+      sceneName: INTERNAL_CROP_SCENE, sceneItemId: gameItemId,
+      sceneItemTransform: {
+        positionX: 0, positionY: 0, alignment: 5,
+        boundsType: 'OBS_BOUNDS_SCALE_INNER', boundsAlignment: 0,
+        boundsWidth: state.canvasW, boundsHeight: state.canvasH
+      }
+    });
+
+    await ensureFilter(INTERNAL_CROP_SCENE, FILTER_CROP, 'crop_filter', null, {
+      relative: false, left: state.crop_x, top: state.crop_y, cx: state.crop_w, cy: state.crop_h
+    }, true);
+
+    const maskFile = MASK_FILES[state.style] || null;
+    await ensureFilter(INTERNAL_CROP_SCENE, FILTER_MASK, 'mask_filter_v2', 'mask_filter',
+      maskFile
+        ? { type: 'mask_alpha_filter.effect', image_path: assetPath(maskFile), stretch: true, color: 0xFFFFFF, opacity: 1.0 }
+        : { type: 'mask_alpha_filter.effect', stretch: true },
+      !!maskFile
+    );
+
+    const needColor = state.hud_opacity < 100 || Math.abs(state.hud_contrast) > 0.001;
+    await ensureFilter(INTERNAL_CROP_SCENE, FILTER_COLOR, 'color_filter_v2', 'color_filter', {
+      opacity: state.hud_opacity / 100.0, contrast: state.hud_contrast
+    }, needColor);
+
+    await ensureScene(WIDGET_SCENE);
+    state.widgetExists = true;
+
+    let cropItemId = await findSceneItemId(WIDGET_SCENE, INTERNAL_CROP_SCENE);
+    if (cropItemId === null) {
+      const r = await obs.call('CreateSceneItem', {
+        sceneName: WIDGET_SCENE, sourceName: INTERNAL_CROP_SCENE, sceneItemEnabled: true
+      });
+      cropItemId = r.sceneItemId;
+    }
+    await obs.call('SetSceneItemTransform', {
+      sceneName: WIDGET_SCENE, sceneItemId: cropItemId,
+      sceneItemTransform: { positionX: padX, positionY: padY, scaleX: 1, scaleY: 1, alignment: 5, boundsType: 'OBS_BOUNDS_NONE' }
+    });
+
+    const frameFile = FRAME_FILES[state.frame_theme] || 'frame_overwatch.png';
+    const frameSettings = { file: assetPath(frameFile), unload: false };
+    let frameItemId = await findSceneItemId(WIDGET_SCENE, INTERNAL_FRAME_SOURCE);
+    if (frameItemId === null) {
+      try {
+        await obs.call('SetInputSettings', { inputName: INTERNAL_FRAME_SOURCE, inputSettings: frameSettings, overlay: true });
+        const r = await obs.call('CreateSceneItem', {
+          sceneName: WIDGET_SCENE, sourceName: INTERNAL_FRAME_SOURCE, sceneItemEnabled: state.style === 'card'
+        });
+        frameItemId = r.sceneItemId;
+      } catch (_) {
+        const r = await obs.call('CreateInput', {
+          sceneName: WIDGET_SCENE, inputName: INTERNAL_FRAME_SOURCE,
+          inputKind: 'image_source', inputSettings: frameSettings, sceneItemEnabled: state.style === 'card'
+        });
+        frameItemId = r.sceneItemId;
+      }
+    } else {
+      await obs.call('SetInputSettings', { inputName: INTERNAL_FRAME_SOURCE, inputSettings: frameSettings, overlay: true });
+      await obs.call('SetSceneItemEnabled', {
+        sceneName: WIDGET_SCENE, sceneItemId: frameItemId, sceneItemEnabled: state.style === 'card'
+      });
+    }
+
+    await obs.call('SetSceneItemTransform', {
+      sceneName: WIDGET_SCENE, sceneItemId: frameItemId,
+      sceneItemTransform: {
+        positionX: 0, positionY: 0, alignment: 5,
+        boundsType: 'OBS_BOUNDS_STRETCH', boundsAlignment: 5,
+        boundsWidth: totalW, boundsHeight: totalH
+      }
+    });
+    const wItems = await obs.call('GetSceneItemList', { sceneName: WIDGET_SCENE });
+    await obs.call('SetSceneItemIndex', {
+      sceneName: WIDGET_SCENE, sceneItemId: frameItemId, sceneItemIndex: Math.max(0, (wItems.sceneItems || []).length - 1)
+    });
+
+    await ensureFilter(WIDGET_SCENE, FILTER_WIDGET_CROP, 'crop_filter', null, {
+      relative: false, left: 0, top: 0, cx: totalW, cy: totalH
+    }, true);
+
+    const target = resolveTargetScene();
+    if (target) {
+      let widgetItemId = await findSceneItemId(target, WIDGET_SCENE);
+      let newlyAdded = false;
+      if (widgetItemId === null && createIfMissing) {
+        const r = await obs.call('CreateSceneItem', {
+          sceneName: target, sourceName: WIDGET_SCENE, sceneItemEnabled: true
+        });
+        widgetItemId = r.sceneItemId;
+        newlyAdded = true;
+        state.visible = true;
+      }
+      if (widgetItemId !== null && (newlyAdded || updateTransform)) {
+        const sc = state.scale_pct / 100.0;
+        await obs.call('SetSceneItemTransform', {
+          sceneName: target, sceneItemId: widgetItemId,
+          sceneItemTransform: {
+            positionX: state.pos_x, positionY: state.pos_y,
+            scaleX: sc, scaleY: sc, alignment: 5, boundsType: 'OBS_BOUNDS_NONE'
+          }
+        });
+      }
+    }
+  }
+
+  async function togglePower() {
+    if (!obs.connected) return;
+    const target = resolveTargetScene();
+    if (!target) return;
+    const itemId = await findSceneItemId(target, WIDGET_SCENE);
+    if (itemId === null) {
+      await enqueue(() => runFullSync({ createIfMissing: true, updateTransform: true }), 'FPS HUD 위젯을 생성하고 켰습니다.');
+      return;
+    }
+    const desired = !state.visible;
+    for (const sc of state.allScenes) {
+      if (isInternalName(sc)) continue;
+      const id = await findSceneItemId(sc, WIDGET_SCENE);
+      if (id !== null) {
+        await obs.call('SetSceneItemEnabled', { sceneName: sc, sceneItemId: id, sceneItemEnabled: desired });
+      }
+    }
+    state.visible = desired;
+    renderUI();
+    showToast(desired ? 'HUD 표시 켜짐' : 'HUD 표시 꺼짐');
+  }
+
+  const timers = { transform: null, appearance: null, crop: null };
+  function throttleMode(mode, fn) {
+    renderUI();
+    if (timers[mode]) return;
+    timers[mode] = setTimeout(() => {
+      timers[mode] = null;
+      enqueue(fn);
+    }, 35);
+  }
+
+  // =========================================================================
+  // UI 이벤트 바인딩
+  // =========================================================================
+  function doConnect() {
+    const port = el.wsPort.value.trim() || '4455';
+    const pass = el.wsPass.value;
+    saveStore('ws_port', port);
+    saveStore('ws_pass', pass);
+    el.connError.classList.remove('show');
+    obs.connect(port, pass);
+  }
+
+  el.connPill.addEventListener('click', () => el.connPanel.classList.toggle('open'));
+  el.btnCloseConn.addEventListener('click', () => el.connPanel.classList.remove('open'));
+  el.btnConnect.addEventListener('click', doConnect);
+  el.wsPass.addEventListener('keydown', (e) => { if (e.key === 'Enter') doConnect(); });
+  el.wsPort.addEventListener('keydown', (e) => { if (e.key === 'Enter') doConnect(); });
+
+  el.btnRefreshAll.addEventListener('click', async () => {
+    if (!obs.connected) { doConnect(); return; }
+    await refreshListsAndHydrate();
+    showToast('OBS 소스 및 장면 목록을 새로고침했습니다.');
+  });
+
+  el.btnPower.addEventListener('click', () => togglePower());
+  el.btnCreate.addEventListener('click', () => {
+    enqueue(() => runFullSync({ createIfMissing: true, updateTransform: true }), 'FPS HUD 위젯 생성 및 적용 완료');
+  });
+
+  document.querySelectorAll('.preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.preset;
+      const p = scaledPreset(key);
+      state.preset = key;
+      state.crop_x = p.crop_x; state.crop_y = p.crop_y;
+      state.crop_w = p.crop_w; state.crop_h = p.crop_h;
+      state.pos_x  = p.pos_x;  state.pos_y  = p.pos_y;
+      state.scale_pct = p.scale_pct;
+      state.frame_theme = p.frame_theme;
+      renderUI();
+      enqueue(async () => {
+        if (!state.widgetExists) return;
+        await fastUpdateCrop();
+        await fastUpdateAppearance();
+        await fastUpdateTransform();
+      }, `프리셋 적용: ${p.label}`);
+    });
+  });
+
+  document.querySelectorAll('.seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.style = btn.dataset.style;
+      renderUI();
+      enqueue(fastUpdateAppearance);
+    });
+  });
+
+  document.querySelectorAll('.theme-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.frame_theme = btn.dataset.theme;
+      renderUI();
+      enqueue(fastUpdateAppearance);
+    });
+  });
+
+  el.slOpacity.addEventListener('input', () => {
+    state.hud_opacity = parseInt(el.slOpacity.value, 10);
+    throttleMode('appearance', fastUpdateAppearance);
+  });
+  el.slContrast.addEventListener('input', () => {
+    state.hud_contrast = parseFloat(el.slContrast.value);
+    throttleMode('appearance', fastUpdateAppearance);
+  });
+
+  el.selGameSource.addEventListener('change', () => {
+    state.game_source = el.selGameSource.value;
+    persistState();
+    enqueue(() => runFullSync({ createIfMissing: false, updateTransform: false }));
+  });
+  el.selTargetScene.addEventListener('change', async () => {
+    state.target_scene = el.selTargetScene.value;
+    persistState();
+    await syncVisibilityAndTransformFromOBS();
+    renderUI();
+  });
+
+  function bindPair(rangeEl, numEl, key, mode, fn) {
+    const apply = (val) => {
+      const n = parseInt(val, 10);
+      if (Number.isNaN(n)) return;
+      state[key] = n;
+      throttleMode(mode, fn);
+    };
+    rangeEl.addEventListener('input', () => apply(rangeEl.value));
+    numEl.addEventListener('change', () => apply(numEl.value));
+  }
+  bindPair(el.slPosX,  el.numPosX,  'pos_x',     'transform', fastUpdateTransform);
+  bindPair(el.slPosY,  el.numPosY,  'pos_y',     'transform', fastUpdateTransform);
+  bindPair(el.slScale, el.numScale, 'scale_pct', 'transform', fastUpdateTransform);
+  bindPair(el.slCropX, el.numCropX, 'crop_x',    'crop',      fastUpdateCrop);
+  bindPair(el.slCropY, el.numCropY, 'crop_y',    'crop',      fastUpdateCrop);
+  bindPair(el.slCropW, el.numCropW, 'crop_w',    'crop',      fastUpdateCrop);
+  bindPair(el.slCropH, el.numCropH, 'crop_h',    'crop',      fastUpdateCrop);
+
+  el.btnImportPos.addEventListener('click', async () => {
+    await syncVisibilityAndTransformFromOBS();
+    persistState();
+    renderUI();
+    showToast(`현재 OBS 위치 불러옴 (X:${state.pos_x}, Y:${state.pos_y}, ${state.scale_pct}%)`);
+  });
+
+  el.btnResetPreset.addEventListener('click', () => {
+    const p = scaledPreset(state.preset);
+    state.crop_x = p.crop_x; state.crop_y = p.crop_y;
+    state.crop_w = p.crop_w; state.crop_h = p.crop_h;
+    state.pos_x  = p.pos_x;  state.pos_y  = p.pos_y;
+    state.scale_pct = p.scale_pct;
+    renderUI();
+    enqueue(async () => {
+      if (!state.widgetExists) return;
+      await fastUpdateCrop();
+      await fastUpdateTransform();
+    }, '현재 프리셋 기본 좌표로 초기화했습니다.');
+  });
+
+  el.btnOw4Skill.addEventListener('click', () => {
+    const rx = state.canvasW / 1920;
+    state.crop_x = Math.round(1340 * rx);
+    state.crop_w = Math.round(560 * rx);
+    renderUI();
+    enqueue(fastUpdateCrop, '오버워치 4스킬 확장 영역 적용됨');
+  });
+
+  // =========================================================================
+  // OBS 실시간 이벤트 구독 (단축키·OBS 직접 조작 시 독 자동 동기화)
+  // =========================================================================
+  obs.onStatus = (status, errMsg) => {
+    el.connPill.classList.remove('connected', 'connecting');
+    if (status === 'connected') {
+      el.connPill.classList.add('connected');
+      el.connText.textContent = '연결됨';
+      el.connPanel.classList.remove('open');
+      el.connError.classList.remove('show');
+      el.mainControls.classList.remove('disabled-area');
+      refreshListsAndHydrate();
+    } else if (status === 'connecting') {
+      el.connPill.classList.add('connecting');
+      el.connText.textContent = '연결 중';
+    } else {
+      el.connText.textContent = '미연결';
+      el.mainControls.classList.add('disabled-area');
+      el.connPanel.classList.add('open');
+      if (errMsg) {
+        el.connError.textContent = errMsg;
+        el.connError.classList.add('show');
+      }
+    }
+  };
+
+  obs.onEvent = async (eventType, data) => {
+    if (eventType === 'CurrentProgramSceneChanged') {
+      state.currentScene = data.sceneName || '';
+      await syncVisibilityAndTransformFromOBS();
+      renderUI();
+    } else if (eventType === 'SceneItemEnableStateChanged') {
+      const target = resolveTargetScene();
+      if (data.sceneName === target) {
+        const wid = await findSceneItemId(target, WIDGET_SCENE);
+        if (wid !== null && wid === data.sceneItemId) {
+          state.visible = !!data.sceneItemEnabled;
+          renderUI();
+        }
+      }
+    } else if (eventType === 'SceneListChanged' || eventType === 'InputCreated' || eventType === 'InputRemoved') {
+      refreshListsAndHydrate();
+    }
+  };
+
+  // =========================================================================
+  // 초기화 및 자동 연결
+  // =========================================================================
+  el.wsPort.value = loadStore('ws_port', '4455');
+  el.wsPass.value = loadStore('ws_pass', '');
+  renderUI();
+  obs.connect(el.wsPort.value, el.wsPass.value);
+})();
+</script>
+</body>
+</html>
